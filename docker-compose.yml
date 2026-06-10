@@ -1,0 +1,94 @@
+# ══════════════════════════════════════════════════════════════════
+# docker-compose.yml — Agentic AI Sales Follow-Up System
+# Services: App + PostgreSQL + pgAdmin
+# ══════════════════════════════════════════════════════════════════
+
+version: "3.9"
+
+services:
+
+  # ── PostgreSQL Database ──────────────────────────────────────
+  db:
+    image: postgres:16-alpine
+    container_name: sales_agent_db
+    environment:
+      POSTGRES_DB: sales_agent_db
+      POSTGRES_USER: sales_agent_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-your_secure_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sales_agent_user -d sales_agent_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - sales_agent_network
+
+  # ── FastAPI Application ──────────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sales_agent_app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Override DATABASE_URL to use Docker service name instead of localhost
+      DATABASE_URL: postgresql://sales_agent_user:${DB_PASSWORD:-your_secure_password}@db:5432/sales_agent_db
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.0-flash}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8000/auth/callback}
+      GOOGLE_CALENDAR_ID: ${GOOGLE_CALENDAR_ID:-primary}
+      SALES_REP_NAME: ${SALES_REP_NAME}
+      SALES_REP_EMAIL: ${SALES_REP_EMAIL}
+      GMAIL_SENDER_EMAIL: ${GMAIL_SENDER_EMAIL}
+      GMAIL_SENDER_NAME: ${GMAIL_SENDER_NAME:-Sales Team}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8000}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      SCHEDULER_TIMEZONE: ${SCHEDULER_TIMEZONE:-Asia/Kolkata}
+      HOT_LEAD_THRESHOLD: ${HOT_LEAD_THRESHOLD:-75}
+      WARM_LEAD_THRESHOLD: ${WARM_LEAD_THRESHOLD:-50}
+      GOOGLE_CREDENTIALS_FILE: /app/app/credentials/credentials.json
+      GOOGLE_TOKEN_FILE: /app/app/credentials/token.json
+    volumes:
+      # Mount credentials directory (contains OAuth token)
+      - ./app/credentials:/app/app/credentials
+      # Persist logs
+      - ./logs:/app/logs
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+    networks:
+      - sales_agent_network
+
+  # ── pgAdmin (Database GUI) ───────────────────────────────────
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: sales_agent_pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@salesagent.local
+      PGADMIN_DEFAULT_PASSWORD: admin123
+    ports:
+      - "5050:80"
+    depends_on:
+      - db
+    restart: unless-stopped
+    networks:
+      - sales_agent_network
+
+# ── Volumes ──────────────────────────────────────────────────────
+volumes:
+  postgres_data:
+    driver: local
+
+# ── Networks ─────────────────────────────────────────────────────
+networks:
+  sales_agent_network:
+    driver: bridge

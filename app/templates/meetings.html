@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+
+{% block title %}Meetings Dashboard — Sales Agent{% endblock %}
+{% block meta_description %}Manage and track all scheduled sales demos{% endblock %}
+
+{% block extra_styles %}
+.outcome-form { display: none; }
+.outcome-form.open { display: block; }
+.status-scheduled { color: #4cc9f0; }
+.status-completed { color: var(--success); }
+.status-cancelled { color: var(--hot); }
+select {
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.875rem;
+    width: 100%;
+}
+textarea {
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.875rem;
+    width: 100%;
+    resize: vertical;
+    margin-top: 8px;
+}
+.form-group { margin-bottom: 12px; }
+.form-label { display: block; font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 4px; font-weight: 500; }
+{% endblock %}
+
+{% block content %}
+<div class="page-wrapper">
+    <div class="page-header">
+        <h1>📅 Meetings Dashboard</h1>
+        <p>{{ total }} total meetings. Log outcomes after each demo.</p>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-value" style="color: var(--accent);">{{ total }}</div>
+            <div class="stat-label">Total Meetings</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" style="color: #4cc9f0;">
+                {{ meetings | selectattr("status", "equalto", "SCHEDULED") | list | length }}
+            </div>
+            <div class="stat-label">Scheduled</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" style="color: var(--success);">
+                {{ meetings | selectattr("outcome", "equalto", "WON") | list | length }}
+            </div>
+            <div class="stat-label">Won</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" style="color: var(--hot);">
+                {{ meetings | selectattr("outcome", "equalto", "LOST") | list | length }}
+            </div>
+            <div class="stat-label">Lost</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <table>
+            <thead>
+                <tr>
+                    <th>Lead</th>
+                    <th>Company</th>
+                    <th>Date & Time</th>
+                    <th>Meet Link</th>
+                    <th>Status</th>
+                    <th>Outcome</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for meeting in meetings %}
+                <tr>
+                    <td>
+                        {% if meeting.lead %}
+                        <div style="font-weight: 600;">{{ meeting.lead.first_name }} {{ meeting.lead.last_name }}</div>
+                        <div style="color: var(--text-secondary); font-size: 0.8rem;">{{ meeting.lead.email }}</div>
+                        {% else %}
+                        <span style="color: var(--text-secondary);">Unknown Lead</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ meeting.lead.company if meeting.lead else '—' }}</td>
+                    <td style="font-size: 0.85rem;">
+                        {% if meeting.scheduled_at %}
+                        {{ meeting.scheduled_at.strftime('%b %d, %Y at %-I:%M %p') }}
+                        {% else %}—{% endif %}
+                    </td>
+                    <td>
+                        {% if meeting.meet_link %}
+                        <a href="{{ meeting.meet_link }}" target="_blank" class="btn btn-outline"
+                           style="padding: 5px 10px; font-size: 0.8rem;">
+                            🎥 Join
+                        </a>
+                        {% else %}—{% endif %}
+                    </td>
+                    <td>
+                        <span class="status-{{ meeting.status | lower }}">
+                            {{ meeting.status }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if meeting.outcome %}
+                        <span class="badge badge-{{ 'booked' if meeting.outcome == 'WON' else 'new' }}">
+                            {{ meeting.outcome }}
+                        </span>
+                        {% else %}
+                        <span style="color: var(--text-secondary);">Pending</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if meeting.status == 'SCHEDULED' and not meeting.outcome %}
+                        <button
+                            class="btn btn-primary"
+                            style="padding: 6px 12px; font-size: 0.8rem;"
+                            onclick="toggleOutcomeForm({{ meeting.id }})"
+                            id="log-btn-{{ meeting.id }}"
+                        >
+                            Log Outcome
+                        </button>
+                        {% else %}
+                        <span style="color: var(--text-secondary); font-size: 0.8rem;">—</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                <!-- Outcome form row -->
+                <tr id="outcome-row-{{ meeting.id }}" style="display: none;">
+                    <td colspan="7" style="padding: 1rem; background: rgba(108,99,255,0.05);">
+                        <form onsubmit="submitOutcome(event, {{ meeting.id }})" style="max-width: 500px;">
+                            <div class="form-group">
+                                <label class="form-label">Meeting Outcome</label>
+                                <select id="outcome-{{ meeting.id }}" required>
+                                    <option value="">Select outcome...</option>
+                                    <option value="WON">🏆 Won — Moving forward!</option>
+                                    <option value="LOST">❌ Lost — Not a fit</option>
+                                    <option value="FOLLOW_UP">🔄 Follow-Up — Needs more time</option>
+                                    <option value="NO_SHOW">🚫 No Show — Lead didn't attend</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Notes (optional)</label>
+                                <textarea id="notes-{{ meeting.id }}" rows="3" placeholder="Key points from the call..."></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-primary" id="submit-btn-{{ meeting.id }}">
+                                💾 Save & Trigger Follow-Up
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" style="text-align: center; padding: 3rem; color: var(--text-secondary);">
+                        No meetings scheduled yet.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleOutcomeForm(meetingId) {
+    const row = document.getElementById(`outcome-row-${meetingId}`);
+    row.style.display = row.style.display === 'none' ? 'table-row' : 'none';
+}
+
+async function submitOutcome(event, meetingId) {
+    event.preventDefault();
+    const outcome = document.getElementById(`outcome-${meetingId}`).value;
+    const notes = document.getElementById(`notes-${meetingId}`).value;
+    const btn = document.getElementById(`submit-btn-${meetingId}`);
+
+    if (!outcome) { alert('Please select an outcome'); return; }
+
+    btn.disabled = true;
+    btn.textContent = '⏳ Saving...';
+
+    try {
+        const response = await fetch('/meeting-outcome', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ meeting_id: meetingId, outcome, notes })
+        });
+        const data = await response.json();
+        if (data.success) {
+            alert(`✅ ${data.message}`);
+            window.location.reload();
+        } else {
+            btn.disabled = false;
+            btn.textContent = '💾 Save & Trigger Follow-Up';
+            alert('Error: ' + (data.detail || 'Unknown error'));
+        }
+    } catch (err) {
+        btn.disabled = false;
+        btn.textContent = '💾 Save & Trigger Follow-Up';
+        alert('Network error. Please try again.');
+    }
+}
+</script>
+{% endblock %}

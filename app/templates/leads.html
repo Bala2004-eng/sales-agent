@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block title %}Leads Dashboard — Sales Agent{% endblock %}
+{% block meta_description %}View and manage all inbound leads{% endblock %}
+
+{% block extra_styles %}
+.score-bar-bg { background: var(--border); border-radius: 4px; height: 6px; width: 80px; display: inline-block; vertical-align: middle; }
+.score-bar { height: 6px; border-radius: 4px; }
+.score-bar.hot { background: var(--hot); }
+.score-bar.warm { background: var(--warm); }
+.score-bar.cold { background: var(--cold); }
+{% endblock %}
+
+{% block content %}
+<div class="page-wrapper">
+    <div class="page-header">
+        <h1>📋 Leads Pipeline</h1>
+        <p>{{ total }} total leads tracked by the AI agent</p>
+    </div>
+
+    <div class="stats-grid">
+        {% set hot_count = leads | selectattr("scores") | selectattr("scores.0.category", "equalto", "HOT") | list | length %}
+        {% set statuses = leads | groupby("status") %}
+        <div class="stat-card">
+            <div class="stat-value" style="color: var(--accent);">{{ total }}</div>
+            <div class="stat-label">Total Leads</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" style="color: var(--hot);">
+                {{ leads | selectattr("scores") | list | length }}
+            </div>
+            <div class="stat-label">Qualified</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" style="color: var(--success);">
+                {{ leads | selectattr("status", "equalto", "BOOKED") | list | length }}
+            </div>
+            <div class="stat-label">Booked</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" style="color: var(--warm);">
+                {{ leads | selectattr("status", "equalto", "CONTACTED") | list | length }}
+            </div>
+            <div class="stat-label">Contacted</div>
+        </div>
+    </div>
+
+    <div class="card" style="overflow-x: auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Lead</th>
+                    <th>Company</th>
+                    <th>Role</th>
+                    <th>Score</th>
+                    <th>Category</th>
+                    <th>Status</th>
+                    <th>Source</th>
+                    <th>Date</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for lead in leads %}
+                {% set score = lead.scores[0] if lead.scores else none %}
+                <tr>
+                    <td>
+                        <div style="font-weight: 600;">{{ lead.first_name }} {{ lead.last_name }}</div>
+                        <div style="color: var(--text-secondary); font-size: 0.8rem;">{{ lead.email }}</div>
+                    </td>
+                    <td>{{ lead.company }}</td>
+                    <td style="color: var(--text-secondary);">{{ lead.role or '—' }}</td>
+                    <td>
+                        {% if score %}
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span style="font-weight: 700;">{{ score.score }}</span>
+                            <div class="score-bar-bg">
+                                <div class="score-bar {{ score.category | lower }}" style="width: {{ score.score }}%;"></div>
+                            </div>
+                        </div>
+                        {% else %}
+                        <span style="color: var(--text-secondary);">—</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if score %}
+                        <span class="badge badge-{{ score.category | lower }}">{{ score.category }}</span>
+                        {% else %}
+                        <span style="color: var(--text-secondary);">Pending</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% set status_lower = lead.status | lower %}
+                        <span class="badge badge-{{ 'booked' if lead.status == 'BOOKED' else 'new' }}">
+                            {{ lead.status }}
+                        </span>
+                    </td>
+                    <td style="color: var(--text-secondary);">{{ lead.source }}</td>
+                    <td style="color: var(--text-secondary); font-size: 0.8rem;">
+                        {{ lead.created_at.strftime('%b %d, %Y') if lead.created_at else '—' }}
+                    </td>
+                    <td>
+                        <a href="/lead/{{ lead.id }}" class="btn btn-outline" style="padding: 6px 12px; font-size: 0.8rem;">
+                            View →
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="9" style="text-align: center; padding: 3rem; color: var(--text-secondary);">
+                        No leads yet. Submit a Google Form to get started.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,258 @@
+{% extends "base.html" %}
+
+{% block title %}Book a Demo — Sales Agent{% endblock %}
+{% block meta_description %}Book a 30-minute product demo with our sales team{% endblock %}
+
+{% block extra_styles %}
+.booking-wrapper {
+    min-height: calc(100vh - 64px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    background: radial-gradient(ellipse at 50% 0%, rgba(108, 99, 255, 0.12) 0%, transparent 70%);
+}
+.booking-container {
+    width: 100%;
+    max-width: 640px;
+}
+.booking-header {
+    text-align: center;
+    margin-bottom: 2rem;
+}
+.booking-avatar {
+    width: 72px;
+    height: 72px;
+    background: linear-gradient(135deg, var(--accent), #a78bfa);
+    border-radius: 50%;
+    margin: 0 auto 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    box-shadow: 0 0 40px var(--accent-glow);
+}
+.booking-header h1 { font-size: 1.6rem; font-weight: 700; }
+.booking-header p { color: var(--text-secondary); margin-top: 0.5rem; }
+.meeting-meta {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    margin-top: 1rem;
+    flex-wrap: wrap;
+}
+.meta-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+}
+.slots-grid {
+    display: grid;
+    gap: 0.75rem;
+}
+.slot-btn {
+    width: 100%;
+    padding: 14px 20px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text-primary);
+    font-family: 'Inter', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.slot-btn:hover {
+    border-color: var(--accent);
+    background: rgba(108, 99, 255, 0.08);
+    transform: translateX(4px);
+}
+.slot-btn.selected {
+    border-color: var(--accent);
+    background: rgba(108, 99, 255, 0.15);
+    box-shadow: 0 0 0 1px var(--accent);
+}
+.slot-arrow { color: var(--accent); font-size: 1.2rem; opacity: 0; transition: opacity 0.2s; }
+.slot-btn:hover .slot-arrow, .slot-btn.selected .slot-arrow { opacity: 1; }
+.confirm-section { margin-top: 1.5rem; }
+.confirm-btn {
+    width: 100%;
+    padding: 14px;
+    font-size: 1rem;
+    justify-content: center;
+    display: none;
+}
+.confirm-btn.visible { display: flex; }
+.no-slots {
+    text-align: center;
+    padding: 2rem;
+    color: var(--text-secondary);
+}
+.success-view {
+    text-align: center;
+    padding: 2rem;
+    display: none;
+}
+.success-icon {
+    width: 80px;
+    height: 80px;
+    background: rgba(76, 175, 129, 0.15);
+    border-radius: 50%;
+    margin: 0 auto 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.5rem;
+    border: 2px solid var(--success);
+}
+.meet-link-box {
+    background: rgba(108, 99, 255, 0.1);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 1rem;
+    margin: 1rem 0;
+    word-break: break-all;
+}
+.meet-link-box a { color: var(--accent); font-weight: 600; }
+{% endblock %}
+
+{% block content %}
+<div class="booking-wrapper">
+    <div class="booking-container">
+
+        <!-- Booking Form View -->
+        <div id="booking-view">
+            <div class="booking-header">
+                <div class="booking-avatar">📅</div>
+                <h1>Book Your 30-Min Demo</h1>
+                <p>Hi <strong>{{ lead.first_name }}</strong>! Choose a time that works for you.</p>
+                <div class="meeting-meta">
+                    <span class="meta-item">⏱️ 30 minutes</span>
+                    <span class="meta-item">🎥 Google Meet</span>
+                    <span class="meta-item">👤 {{ sales_rep_name }}</span>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2 style="font-size: 1rem; color: var(--text-secondary); margin-bottom: 1rem; font-weight: 500;">
+                    Available Time Slots
+                </h2>
+
+                {% if slots %}
+                <div class="slots-grid" id="slots-grid">
+                    {% for slot in slots %}
+                    <button
+                        class="slot-btn"
+                        id="slot-{{ loop.index }}"
+                        data-datetime="{{ slot.start.isoformat() }}"
+                        onclick="selectSlot(this, '{{ slot.start.isoformat() }}', '{{ slot.display }}')"
+                    >
+                        <span>📅 {{ slot.display }}</span>
+                        <span class="slot-arrow">→</span>
+                    </button>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="no-slots">
+                    <p>🗓️ No available slots found in the next 7 days.</p>
+                    <p style="margin-top: 0.5rem; font-size: 0.85rem;">Please email us directly to schedule.</p>
+                </div>
+                {% endif %}
+
+                <div class="confirm-section">
+                    <button
+                        id="confirm-btn"
+                        class="btn btn-primary confirm-btn"
+                        onclick="confirmBooking()"
+                    >
+                        ✅ Confirm This Time
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Success View (shown after booking) -->
+        <div id="success-view" class="card success-view">
+            <div class="success-icon">✅</div>
+            <h2 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 0.5rem;">You're Booked!</h2>
+            <p style="color: var(--text-secondary);">A calendar invite has been sent to <strong>{{ lead.email }}</strong></p>
+            <p id="confirmed-time" style="margin: 1rem 0; font-weight: 600; font-size: 1.1rem;"></p>
+            <div class="meet-link-box">
+                <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 6px;">Your Google Meet Link:</p>
+                <a id="meet-link-url" href="#" target="_blank">Loading...</a>
+            </div>
+            <p style="color: var(--text-secondary); font-size: 0.85rem;">
+                🔔 You'll receive reminder emails 24 hours and 1 hour before your demo.
+            </p>
+        </div>
+
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let selectedDatetime = null;
+let selectedDisplay = null;
+
+function selectSlot(btn, datetime, display) {
+    // Deselect all
+    document.querySelectorAll('.slot-btn').forEach(b => b.classList.remove('selected'));
+    // Select clicked
+    btn.classList.add('selected');
+    selectedDatetime = datetime;
+    selectedDisplay = display;
+    // Show confirm button
+    const confirmBtn = document.getElementById('confirm-btn');
+    confirmBtn.classList.add('visible');
+    confirmBtn.innerHTML = `✅ Confirm: ${display}`;
+}
+
+async function confirmBooking() {
+    if (!selectedDatetime) return;
+
+    const btn = document.getElementById('confirm-btn');
+    btn.disabled = true;
+    btn.innerHTML = '⏳ Creating your meeting...';
+
+    try {
+        const response = await fetch('/book/{{ lead.id }}/confirm', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                slot_datetime: selectedDatetime,
+                timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
+            })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            // Show success view
+            document.getElementById('booking-view').style.display = 'none';
+            const successView = document.getElementById('success-view');
+            successView.style.display = 'block';
+            document.getElementById('confirmed-time').textContent = `📅 ${selectedDisplay}`;
+            const meetLink = document.getElementById('meet-link-url');
+            meetLink.href = data.meet_link;
+            meetLink.textContent = data.meet_link;
+        } else {
+            btn.disabled = false;
+            btn.innerHTML = '❌ Error — try again';
+            alert('Booking failed: ' + (data.detail || 'Unknown error'));
+        }
+    } catch (err) {
+        btn.disabled = false;
+        btn.innerHTML = '❌ Error — try again';
+        alert('Network error. Please try again.');
+    }
+}
+</script>
+{% endblock %}
